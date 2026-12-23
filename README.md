@@ -7,6 +7,7 @@ A local, consent-first microphone transcription app. Open the local page, allow 
 - Node.js 20 or later and npm.
 - Chrome or another browser that supports `getUserMedia` on localhost.
 - An OpenAI API key with API billing enabled. API usage is separate from a ChatGPT subscription.
+- A Resend API key if you want to email saved meeting notes or English feedback.
 
 Copy `.env.example` to `.env`, set `OPENAI_API_KEY`, and generate a key for encrypted local data:
 
@@ -15,7 +16,7 @@ Copy-Item .env.example .env
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-Put the generated value in `DATA_ENCRYPTION_KEY`. Set `LOCAL_ACCESS_TOKEN` to a value of at least five characters for local testing. The short token is temporary; restore a strong generated token before broader use. Keep `.env` private. Losing the encryption key means saved notes cannot be decrypted.
+Put the generated value in `DATA_ENCRYPTION_KEY`. Set `LOCAL_ACCESS_TOKEN` to a value of at least five characters for local testing. The short token is temporary; restore a strong generated token before broader use. To send notes emails, create a key at https://resend.com/api-keys, put it in `RESEND_API_KEY`, and set `EMAIL_FROM` to a sender Resend allows for that account. Resend’s test sender (`beth.t@example.com`) can deliver only to the Resend account email until a domain is verified. Keep `.env` private. Losing the encryption key means saved notes cannot be decrypted.
 
 Install dependencies and start both the Node.js API and React UI:
 
@@ -28,7 +29,7 @@ Open http://127.0.0.1:5173. The React frontend proxies API and WebSocket traffic
 
 Choose the live transcription model before starting: **GPT Live Transcribe** is the recommended default; **GPT-4o Mini Transcribe** is the lower-cost legacy choice. OpenAI marks the mini model deprecated and lists a shutdown date of February 26, 2027, so it may stop working after that date. The model used is saved with each session.
 
-Meeting sessions and English practice sessions are separate routes and save to `data/meeting-sessions/` and `data/english-sessions/`, respectively. On startup, existing sessions in the old `data/sessions/` folder and records without a folder setting are migrated to `data/meeting-sessions/`. Open a saved session and click **Export JSON** to download its transcript and notes for use with another service.
+Meeting sessions and English practice sessions are separate routes and save to `data/meeting-sessions/` and `data/english-sessions/`, respectively. On startup, existing sessions in the old `data/sessions/` folder and records without a folder setting are migrated to `data/meeting-sessions/`. Open a saved session and click **Export JSON** to download its transcript and notes for use with another service. After a meeting review is saved, or when an English session is already stored, the review page can optionally email the notes. Enter one or more recipient addresses, separated by commas, semicolons, or spaces, then click **Send email**. Meeting emails include the summary, decisions, and proposed action items. English emails include the practice prompt, score, and feedback. The full transcript is not included.
 
 Meeting sessions get a short summary, decisions, proposed action items, and transcript-supported progress/blocker updates. During live meetings, the app checks completed transcript segments for progress/blocker suggestions about every 30 seconds; these remain provisional and can be edited or approved in the live page. The final notes reconcile live suggestions with the full transcript. Nothing is sent to Jira. English practice sessions show a short passage to read aloud or a question to answer spontaneously, then give transcript-based feedback, example corrections, strengths, and practice tips. Reading sessions show a reference-word match percentage calculated from the transcript using word alignment. Improv sessions show a clearly labeled AI practice estimate based on grammar, clarity, vocabulary, and relevance. Neither score measures pronunciation, and transcription mistakes can affect reading scores.
 
@@ -58,5 +59,5 @@ Morgan logs HTTP method, path, status, and response time without query strings, 
 - Audio is not saved to disk by this app. Each session has a timestamped, readable JSON file in its selected folder containing `dateStart`, `sessionEnd`, `folder`, `transcript`, and `notes`. Session files are plaintext so they can be inspected and shared with other services. The app's internal index remains AES-256-GCM encrypted in `data/meetings.enc`; the encryption key remains local in `.env`.
 - **Delete meeting data** and **Delete all** remove saved records from the app's store. They cannot delete audio already sent to the transcription provider.
 - This is a single-user local MVP without login, cloud backup, or a formal retention scheduler. The local server binds only to `127.0.0.1`.
-- The browser stores the local access token and display preferences in localStorage. Anyone with access to this browser profile can inspect or use that token. The OpenAI API key stays server-side in the root `.env` file.
+- The browser stores the local access token and display preferences in localStorage. Anyone with access to this browser profile can inspect or use that token. The OpenAI API key and Resend API key stay server-side in the root `.env` file. Email sending is optional and happens only after **Send email** is clicked.
 

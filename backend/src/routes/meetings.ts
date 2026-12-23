@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { EmailRequestError, parseRecipientList, sendSessionEmail } from "../providers/email.js";
 import { listRecords, saveRecords } from "../store.js";
 
 export function createMeetingsRouter() {
@@ -17,6 +18,21 @@ export function createMeetingsRouter() {
       if (!record) return res.sendStatus(404);
       return res.json(record);
     } catch (error) { return next(error); }
+  });
+
+  router.post("/:id/email", async (req, res) => {
+    try {
+      const record = (await listRecords()).find(item => item.id === req.params.id);
+      if (!record) return res.sendStatus(404);
+      if (record.status === "listening") return res.status(400).json({ error: "Save the session before sending email." });
+      const recipients = parseRecipientList(req.body?.to);
+      await sendSessionEmail(record, recipients);
+      return res.json({ status: "sent" });
+    } catch (error) {
+      if (error instanceof EmailRequestError) return res.status(error.status).json({ error: error.message });
+      console.error("Email send failed.");
+      return res.status(502).json({ error: "Could not send the email." });
+    }
   });
 
   router.put("/:id", async (req, res, next) => {

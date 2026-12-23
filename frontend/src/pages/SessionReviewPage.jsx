@@ -20,6 +20,9 @@ export default function SessionReviewPage() {
   const [taskUpdates, setTaskUpdates] = useState([]);
   const [status, setStatus] = useState('Loading session…');
   const [busy, setBusy] = useState(false);
+  const [notesSaved, setNotesSaved] = useState(false);
+  const [emailDraft, setEmailDraft] = useState('');
+  const [sending, setSending] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -31,6 +34,7 @@ export default function SessionReviewPage() {
       setSession(data);
       setActionItems(data.notes?.actionItems || []);
       setTaskUpdates(data.notes?.taskUpdates || []);
+      setNotesSaved(true);
       setStatus('');
     }).catch(error => { if (!cancelled) setStatus(error.message); });
     return () => { cancelled = true; };
@@ -63,6 +67,7 @@ export default function SessionReviewPage() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not save review.');
       setSession(result);
+      setNotesSaved(true);
       setStatus('Review saved.');
     } catch (error) { setStatus(error.message); }
     finally { setBusy(false); }
@@ -85,8 +90,31 @@ export default function SessionReviewPage() {
     else setStatus('Could not delete this session.');
   }
 
-  const updateAction = (index, patch) => setActionItems(items => items.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
-  const updateTask = (index, patch) => setTaskUpdates(items => items.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
+  const updateAction = (index, patch) => {
+    setNotesSaved(false);
+    setActionItems(items => items.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
+  };
+  const updateTask = (index, patch) => {
+    setNotesSaved(false);
+    setTaskUpdates(items => items.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
+  };
+
+  async function sendEmail() {
+    const recipients = [...new Set(emailDraft.split(/[\s,;]+/).map(item => item.trim()).filter(Boolean))];
+    if (!recipients.length) return setStatus('Enter one or more email addresses.');
+    setSending(true);
+    setStatus('Sending email…');
+    try {
+      const response = await fetch(`/api/meetings/${id}/email`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: recipients }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Could not send the email.');
+      setStatus(recipients.length === 1 ? 'Email sent.' : `Email sent to ${recipients.length} addresses.`);
+    } catch (error) { setStatus(error.message); }
+    finally { setSending(false); }
+  }
 
   return (
     <main className="mx-auto max-w-4xl px-5 py-10 sm:px-8">
@@ -141,6 +169,18 @@ export default function SessionReviewPage() {
         {english ? <HighlightedText className="whitespace-pre-wrap leading-7 text-slate-700" parts={spokenHighlight} fallback="No speech was transcribed." /> : <pre className="whitespace-pre-wrap leading-7 text-slate-700">{transcript || 'No speech was transcribed.'}</pre>}
       </section>
       <div className="flex flex-wrap gap-3"><button className="btn-primary" onClick={saveReview} disabled={busy || english}>{busy ? 'Saving…' : 'Save review'}</button><button className="btn-secondary" onClick={exportJson}>Export JSON</button><button className="btn-danger" onClick={deleteSession}>Delete session data</button></div>
+      {(english || notesSaved) && <section className="panel mt-6">
+        <h2 className="panel-title">Send email</h2>
+        <p className="mb-4 mt-2 text-sm leading-6 text-slate-600">{english
+          ? 'Optional. Send this practice score and feedback to one or more addresses.'
+          : 'Optional. Send the saved summary, decisions, and proposed action items to one or more addresses.'}</p>
+        <label className="field-label">Recipient emails
+          <input className="field-input" type="text" autoComplete="email" value={emailDraft} onChange={event => setEmailDraft(event.target.value)} placeholder="name@example.com, other@example.com" />
+        </label>
+        <p className="mt-2 text-xs leading-5 text-slate-500">Separate multiple addresses with commas, semicolons, or spaces.</p>
+        <div className="mt-4"><button className="btn-primary" onClick={sendEmail} disabled={sending || busy}>{sending ? 'Sending…' : 'Send email'}</button></div>
+      </section>}
+      {!english && !notesSaved && <p className="mt-4 text-sm text-slate-600">Save the review before sending email.</p>}
       <p className="mt-3 min-h-5 text-sm text-slate-600" role="status">{status}</p>
     </main>
   );
