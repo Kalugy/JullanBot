@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Meet Notes Live Listener",
+  "version": "0.1.0",
+  "description": "User-started live transcription for a Google Meet tab you have joined manually.",
+  "permissions": ["activeTab", "offscreen", "sidePanel", "storage", "tabCapture"],
+  "host_permissions": ["http://127.0.0.1:3000/*", "http://localhost:3000/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Open Meet Notes listener" },
+  "side_panel": { "default_path": "panel.html" }
+}

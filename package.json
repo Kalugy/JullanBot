@@ -1,0 +1,20 @@
+{
+  "name": "julianbot",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n backend,frontend \"npm:dev:backend\" \"npm:dev:frontend\"",
+    "dev:backend": "npm run dev --workspace @julianbot/backend",
+    "dev:frontend": "npm run dev --workspace @julianbot/frontend",
+    "build": "npm run build --workspace @julianbot/backend && npm run build --workspace @julianbot/frontend",
+    "start": "npm run start --workspace @julianbot/backend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}
